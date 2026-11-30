@@ -149,6 +149,18 @@ func _handle_message(peer_id: int, text: String) -> void:
 			matchmaking_queue.erase(peer_id)
 			print("Player %d left the matchmaking queue" % peer_id)
 			send_to_client(peer_id, "matchmaking_status", ["cancelled searching"])
+		"match_ready":
+			var p1 := 0
+			var p2 := 0
+			var mid := ""
+			for i in matches:
+				if i[0] == str(peer_id) or i[1] == str(peer_id):
+					mid = matches[i]
+					p1 = i[0]
+					p2 = i[1]
+					matches[mid].append("true")
+			if matches[mid][2] == "true" and matches[mid][3] == "true":
+				setup_match(mid, p1, p2)
 		_:
 			send_to_client(peer_id, "error", ["unknown type: %s" % type])
 
