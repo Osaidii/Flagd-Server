@@ -42,14 +42,13 @@ func check_matchmaking() -> void:
 		var p2 = matchmaking_queue.pop_front()
 		if not peer_is_open(p2):
 			matchmaking_queue.push_front(p1)
-			check_matchmaking()
+			call_deferred("check_matchmaking")
 			return
 		var match_id = "match_" + str(Time.get_ticks_msec())
 		print("Match found! Starting match %s between player %d and player %d" % [match_id, p1, p2])
 		send_to_client(p1, "match_found", [match_id])
 		send_to_client(p2, "match_found", [match_id])
 		matches[match_id] = [p1, p2]
-		setup_match(match_id, p1, p2)
 
 func make_code_list() -> Array:
 	var codes := []
@@ -70,7 +69,7 @@ func make_code_list() -> Array:
 		codes.append(countries_json["levels"][str(level)][random_index])
 	return codes
 
-func setup_match(mid, p1, p2) -> void:
+func setup_match(mid, p1, p2) -> void:	
 	var codes := make_code_list()
 	while codes.size() != 15:
 		codes = make_code_list()
@@ -120,9 +119,9 @@ func _process(_delta: float) -> void:
 			for match_id in matches.keys():
 				var players: Array = matches[match_id]
 				if id in players:
-					players.erase(id)
 					for other in players:
-						send_to_client(other, "opponent_left", [match_id])
+						if other is int and other != id:
+							send_to_client(other, "opponent_left", [match_id] )
 					matches.erase(match_id)
 
 func _handle_message(peer_id: int, text: String) -> void:
@@ -153,13 +152,21 @@ func _handle_message(peer_id: int, text: String) -> void:
 			var p1 := 0
 			var p2 := 0
 			var mid := ""
-			for i in matches:
-				if i[0] == str(peer_id) or i[1] == str(peer_id):
-					mid = matches[i]
-					p1 = i[0]
-					p2 = i[1]
-					matches[mid].append("true")
-			if matches[mid][2] == "true" and matches[mid][3] == "true":
+			for match_id in matches:
+				var players: Array = matches[match_id]
+				if players[0] == peer_id or players[1] == peer_id:
+					mid = match_id
+					p1 = players[0]
+					p2 = players[1]
+					if peer_id == players[0]:
+						while matches[mid].size() < 3:
+							matches[mid].append("false")
+						matches[mid][2] = "true"
+					else:
+						while matches[mid].size() < 4:
+							matches[mid].append("false")
+						matches[mid][3] = "true"
+			if mid != "" and matches[mid].size() >= 4 and matches[mid][2] == "true" and matches[mid][3] == "true":
 				setup_match(mid, p1, p2)
 		_:
 			send_to_client(peer_id, "error", ["unknown type: %s" % type])
