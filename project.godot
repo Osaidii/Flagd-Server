@@ -18,10 +18,22 @@ config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
 boot_splash/use_filter=false
 
+[audio]
+
+driver/driver="Dummy"
+
 [display]
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+display_server/driver="headless"
+display_server/driver.windows="headless"
+display_server/driver.linuxbsd="headless"
+display_server/driver.android="headless"
+display_server/driver.ios="headless"
+display_server/driver.visionos="headless"
+display_server/driver.macos="headless"
+window/vsync/vsync_mode=0
 
 [editor_plugins]
 

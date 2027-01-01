@@ -7,6 +7,7 @@ var countries_json: Dictionary
 var tcp_server: TCPServer
 var peers := {}
 var matches := {}
+# format = "match_1700000000500": [p1_id, p2_id, p1_ready, p2_ready, answers, p1_num, p2_num]
 var matchmaking_queue: Array[int] = []
 var next_id := 1
 
@@ -71,10 +72,18 @@ func make_code_list() -> Array:
 
 func setup_match(mid, p1, p2) -> void:	
 	var codes := make_code_list()
-	while codes.size() != 15:
-		codes = make_code_list()
 	send_to_client(p1, "codes_list", [codes])
 	send_to_client(p2, "codes_list", [codes])
+	var answers := []
+	for i in range(codes.size()):
+		var code: String = codes[i]
+		var entry := [countries_json["countries"][code].to_lower()]
+		for alias in countries_json["aliases"].get(code, []):
+			entry.append(String(alias).to_lower())
+		answers.append(entry)
+	matches[mid].append(answers)
+	matches[mid].append(0)
+	matches[mid].append(0)
 
 func peer_is_open(id: int) -> bool:
 	var ws = peers.get(id)
@@ -168,6 +177,35 @@ func _handle_message(peer_id: int, text: String) -> void:
 						matches[mid][3] = "true"
 			if mid != "" and matches[mid].size() >= 4 and matches[mid][2] == "true" and matches[mid][3] == "true":
 				setup_match(mid, p1, p2)
+		"check_answer":
+			var p := 0
+			var p_num := 0
+			var mid := ""
+			for match_id in matches:
+				var players: Array = matches[match_id]
+				if players[0] == peer_id:
+					mid = match_id
+					p = players[0]
+					p_num = 1
+					break
+				if players[1] == peer_id:
+					mid = match_id
+					p = players[1]
+					p_num = 2
+					break
+			if mid == "":
+				return
+			var idx: int = args[1]
+			var given: String = args[0]
+			var accepted: Array = matches[mid][4][idx]
+			if given in accepted:
+				send_to_client(p, "answer_review", ["correct"])
+				matches[mid][4 + p_num] += 1
+				if matches[mid][4 + p_num] >= 15:
+					send_to_client(p, "answer_review", ["complete"])
+				return
+			send_to_client(p, "answer_review", ["wrong"])
+			################### TELL OTHER PLAYER THEY LOST
 		_:
 			send_to_client(peer_id, "error", ["unknown type: %s" % type])
 
